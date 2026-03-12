@@ -71,13 +71,18 @@
 			let video = document.getElementById('video');
 			let canvas = document.getElementById('canvas');
 			let context = canvas.getContext('2d');
-			let model = document.getElementById('modelSet');
+			let currentStream = null; // 当前媒体流，用于停止
 
 			let imageWidth =1600;
 			let imageHeight = 1200;
 			let scaleRate = 2;
 			//成功加载设备，播放流文件
 			function success(stream) {
+				// 停止之前的流
+				if (currentStream) {
+					currentStream.getTracks().forEach(track => track.stop());
+				}
+				currentStream = stream;
 				//兼容webkit核心浏览器
 				let CompatibleURL = window.URL || window.webkitURL;
 				//将视频流设置为video元素的源
@@ -97,11 +102,9 @@
 					console.log("enumerateDevices() not supported.");
 					return;
 				}
-				// 列出摄像头和麦克风
+				//列出摄像头和麦克风
 				var exArray = [];
 				var checkIndex;
-				//cyn mark
-				var select = document.getElementById("select");
 				//当前设备支持的分辨率
 				let videoSourcesCount = 1;
 				navigator.mediaDevices.enumerateDevices().then(function (devices) {
@@ -167,15 +170,20 @@
 			});
 			//切换视频源
 			document.getElementById('changeV').addEventListener('click', function () {
+				if (exArray.length === 0) {
+					alert('没有可用的视频设备');
+					return;
+				}
 				var arrayIndex = checkIndex.next().value;
-				if (arrayIndex == undefined) {
+				if (arrayIndex == undefined || arrayIndex >= exArray.length) {
 					checkIndex = exArray.keys();
+					arrayIndex = checkIndex.next().value;
 				}
 				var mediaOptsT = {
 					video: {
-						deviceId: {
-							exact: exArray[arrayIndex]
-						},
+						deviceId: exArray[arrayIndex] ? { exact: exArray[arrayIndex] } : undefined,
+						width: imageWidth,
+						height: imageHeight
 					}
 				};
 				getUserMedia(mediaOptsT, success, error);
@@ -229,15 +237,18 @@
 				var type = 'jpg';
 				var _fixType = function(type) {
 					type = type.toLowerCase().replace(/jpg/i, 'jpeg');
-					var r = type.match(/png|jpeg|bmp|gif/)[0];
-					return 'image/' + r;
+					var r = type.match(/png|jpeg|bmp|gif/);
+					if (!r) {
+						return 'image/jpeg'; // 默认返回 jpeg
+					}
+					return 'image/' + r[0];
 				}
 				//获取canvas标签里的图片内容	
 				var dataURL  = document.getElementById('canvas').toDataURL("image/jpeg",0.3);				
 				//dataURL  = dataURL.replace(_fixType(type),'image/octet-stream');			
 				var save_link = document.createElementNS('http://www.w3.org/1999/xhtml', 'a');
 				save_link.href = dataURL;
-				save_link.download = (new Date()).getTime() + '.' + type;;		
+				save_link.download = (new Date()).getTime() + '.' + type;		
 				//触发下载
 				var event = document.createEvent('MouseEvents');
 				event.initMouseEvent('click', true, false, window, 0, 0, 0, 0, 0, false, false, false, false, 0, null);
@@ -391,7 +402,7 @@
 				}
 				var imageInfo = GetGrayImageInfo();
 				if(imageInfo == null){
-					window.alert("图像还没有转化为灰度图像！");
+					alert("图像还没有转化为灰度图像！");
 					return;
 				}
 				//初始化各项参数
